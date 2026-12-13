@@ -162,8 +162,8 @@ pub const KNOWN_EXTS: &[&str] = &[
     "png", "jpg", "jpeg", "gif", "bmp", "webp", "tif", "tiff", "ico", "heic", "heif", "avif", "svg", "psd", "raw", "cr2", "cr3",
     "nef", "arw", "dng", "jfif", "exr", "jxl", "jxr", "wdp", "mp4", "mov", "mkv", "avi", "wmv", "webm", "m4v", "mpg", "mpeg",
     "flv", "mxf", "braw", "r3d", "ts", "m2ts", "mts", "3gp", "prproj", "aep", "drp", "mp3", "wav", "flac", "aac", "ogg", "m4a", "wma",
-    "opus", "aiff", "aif", "mid", "zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz", "zst", "cab", "iso", "img", "vhd",
-    "vhdx", "rs", "c", "h", "cpp", "hpp", "cs", "js", "jsx", "tsx", "py", "go", "java", "kt", "swift", "rb", "php", "html",
+    "opus", "aiff", "aif", "mid", "zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz", "zst", "txz", "tzst", "tbz2",
+    "tbz", "iso", "img", "vhd", "vhdx", "cbz", "cbr", "cb7", "cbt", "jar", "war", "ear", "apk", "nupkg", "vsix", "rs", "c", "h", "cpp", "hpp", "cs", "js", "jsx", "tsx", "py", "go", "java", "kt", "swift", "rb", "php", "html",
     "htm", "css", "scss", "json", "toml", "yaml", "yml", "xml", "sh", "ps1", "bat", "cmd", "lua", "sql", "vue", "svelte",
     "dart", "zig", "mjs", "cjs", "ini", "cfg", "lock", "doc", "docx", "odt", "rtf", "pages", "ppt", "pptx", "key", "odp", "xls",
     "xlsx", "csv", "ods", "numbers", "pdf", "exe", "msi", "appx", "msix", "dll", "sys", "lnk", "url", "com", "scr", "txt", "md",
@@ -180,8 +180,11 @@ pub fn category_for_ext(ext: &str) -> Category {
         "mp4" | "mov" | "mkv" | "avi" | "wmv" | "webm" | "m4v" | "mpg" | "mpeg" | "flv" | "mxf" | "braw"
         | "r3d" | "ts" | "m2ts" | "mts" | "3gp" | "prproj" | "aep" | "drp" => Video,
         "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "wma" | "opus" | "aiff" | "aif" | "mid" => Audio,
-        "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "zst" | "cab" | "iso" | "img" | "vhd"
-        | "vhdx" => Archive,
+        // the archive engine's formats (rf_archive::formats), plus the disk images Windows mounts
+        // (img/vhd/vhdx): a type the engine cannot decode does not belong here (.cab was listed
+        // and got the archive icon and kind:archive search, but nothing could open it)
+        "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "zst" | "txz" | "tzst" | "tbz2" | "tbz" | "iso"
+        | "img" | "vhd" | "vhdx" | "cbz" | "cbr" | "cb7" | "cbt" | "jar" | "war" | "ear" | "apk" | "nupkg" | "vsix" => Archive,
         "rs" | "c" | "h" | "cpp" | "hpp" | "cs" | "js" | "jsx" | "ts_" | "tsx" | "py" | "go" | "java" | "kt"
         | "swift" | "rb" | "php" | "html" | "htm" | "css" | "scss" | "json" | "toml" | "yaml" | "yml"
         | "xml" | "sh" | "ps1" | "bat" | "cmd" | "lua" | "sql" | "vue" | "svelte" | "dart" | "zig" | "jsx_"
@@ -262,5 +265,23 @@ pub fn type_label_of(dir: bool, ext: &str) -> String {
         "pdf" => t!("PDF Belgesi").into(),
         "zip" => t!("Sıkıştırılmış (zip) klasör").into(),
         ext => format!("{} {}", ext.to_uppercase(), t!("Dosyası")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn archive_category_matches_the_engine() {
+        // every format the archive engine decodes gets the archive icon and is found by
+        // kind:archive search; a type it cannot decode (.cab) must not be classified here
+        for f in rf_archive::formats() {
+            if !f.contains('.') && *f != "001" {
+                assert_eq!(category_for_ext(f), Category::Archive, "{f}");
+                assert!(KNOWN_EXTS.contains(f), "{f} missing from KNOWN_EXTS");
+            }
+        }
+        assert_ne!(category_for_ext("cab"), Category::Archive);
     }
 }

@@ -9,20 +9,20 @@ use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use rf_archive::BROWSABLE_SUFFIXES as ARCHIVE_SUFFIXES;
 use rf_core::{Entry, EntryKind};
 
 use crate::t;
 
 /// Archive types that open like folders (single-stream .gz/.xz/.zst files open normally).
+/// The list is the engine's own ([`rf_archive::BROWSABLE_SUFFIXES`]): a second copy here is
+/// how `.jar` came to be offered before the engine could decode it.
 pub fn is_browsable(p: &Path) -> bool {
     let n = lower_name(p);
     ends_with_archive_suffix(&n)
         // first part of a split archive (name.7z.001, name.zip.001…); a bare `name.001` is told by its first bytes (disk access)
         || (n.ends_with(".001") && rf_archive::is_supported(p))
 }
-
-const ARCHIVE_SUFFIXES: [&str; 20] =
-    [".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.zst", ".tzst", ".tar.bz2", ".tbz2", ".tbz", ".jar", ".war", ".ear", ".apk", ".nupkg", ".vsix", ".rar", ".iso"];
 
 fn lower_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default()

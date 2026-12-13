@@ -257,7 +257,9 @@ fn icon_for(n: &Node) -> L {
         "jpg" | "jpeg" | "png" | "gif" | "bmp" | "webp" | "svg" | "heic" | "avif" | "tif" | "tiff" => L::FileImage,
         "mp4" | "mkv" | "mov" | "avi" | "webm" | "mts" | "m2ts" | "mxf" => L::FileVideoCamera,
         "mp3" | "flac" | "wav" | "m4a" | "ogg" | "opus" | "aac" => L::FileMusic,
-        "zip" | "7z" | "rar" | "tar" | "gz" | "xz" | "zst" | "bz2" | "cab" | "iso" => L::FileArchive,
+        // the archive engine's formats (rf_archive::formats): a nested archive gets the archive icon
+        "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "xz" | "txz" | "zst" | "tzst" | "bz2" | "tbz2" | "tbz" | "iso"
+        | "cbz" | "cbr" | "cb7" | "cbt" | "jar" | "war" | "ear" | "apk" | "nupkg" | "vsix" => L::FileArchive,
         "rs" | "c" | "cpp" | "h" | "py" | "js" | "ts" | "json" | "xml" | "html" | "css" | "toml" | "yaml" | "yml" => L::FileCode,
         "txt" | "md" | "log" | "pdf" | "doc" | "docx" | "rtf" => L::FileText,
         "xls" | "xlsx" | "csv" => L::FileSpreadsheet,

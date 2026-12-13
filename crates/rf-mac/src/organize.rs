@@ -45,7 +45,9 @@ fn classify(ext: &str) -> FileKind {
         "mp3" | "m4a" | "aac" | "wav" | "flac" | "aiff" | "aif" | "ogg" | "opus" | "wma" | "alac" => FileKind::Audio,
         "pdf" | "doc" | "docx" | "xls" | "xlsx" | "ppt" | "pptx" | "pages" | "numbers" | "key" | "txt" | "rtf" | "md" | "odt" | "ods"
         | "odp" | "csv" | "epub" => FileKind::Document,
-        "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "bz2" | "xz" | "dmg" | "iso" | "zst" => FileKind::Archive,
+        // the archive engine's formats (rf_archive::formats) plus .dmg, which macOS mounts
+        "zip" | "7z" | "rar" | "tar" | "gz" | "tgz" | "bz2" | "tbz2" | "tbz" | "xz" | "txz" | "dmg" | "iso" | "zst"
+        | "tzst" | "cbz" | "cbr" | "cb7" | "cbt" | "jar" | "war" | "ear" | "apk" | "nupkg" | "vsix" => FileKind::Archive,
         "app" | "pkg" | "mpkg" | "command" | "sh" | "exe" | "msi" => FileKind::Program,
         _ => FileKind::Other,
     }

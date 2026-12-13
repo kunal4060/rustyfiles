@@ -312,6 +312,17 @@ const SUFFIXES: &[(&str, Kind)] = &[
     (".vsix", Kind::Zip),
 ];
 
+/// Suffixes that open like folders in the file manager: every [`SUFFIXES`] entry except the
+/// single-stream ones (`.gz` / `.xz` / `.zst` / `.bz2` open normally). The folder view uses this
+/// list as-is; the other archive lists in the UI (icons, search kinds, Windows "Open with"
+/// registration, the Mac lists) mirror it. A test holds it to [`SUFFIXES`] so the lists cannot
+/// drift apart again (the JAR bug: the folder view offered `.jar` before the engine knew it,
+/// and opening one failed with "Unsupported archive type").
+pub const BROWSABLE_SUFFIXES: &[&str] = &[
+    ".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.zst", ".tzst", ".tar.bz2", ".tbz2", ".tbz",
+    ".jar", ".war", ".ear", ".apk", ".nupkg", ".vsix", ".cbz", ".cbr", ".cb7", ".cbt", ".rar", ".iso",
+];
+
 /// Extensions (without dot) that [`list`] / [`extract`] can read.
 pub fn formats() -> &'static [&'static str] {
     &["zip", "7z", "rar", "iso", "tar", "tar.gz", "tgz", "tar.zst", "tzst", "tar.xz", "txz", "tar.bz2", "tbz2", "tbz", "gz", "xz", "zst", "bz2", "001", "cbz", "cbr", "cb7", "cbt", "jar", "war", "ear", "apk", "nupkg", "vsix"]
@@ -3227,5 +3238,17 @@ mod tests {
         assert!(is_supported(Path::new("a.TAR.GZ")) && !is_supported(Path::new("a.docx")));
         assert!(formats().contains(&"jar"));
         assert!(is_supported(Path::new("a.jar")) && is_supported(Path::new("a.WAR")) && is_supported(Path::new("a.ear")) && is_supported(Path::new("a.apk")));
+    }
+
+    #[test]
+    fn browsable_suffixes_match_the_engine() {
+        // the folder view offers exactly what the engine can decode, bar the single-stream
+        // suffixes, which open normally: the two lists must not drift (the JAR bug)
+        for s in BROWSABLE_SUFFIXES {
+            assert!(SUFFIXES.iter().any(|(x, _)| x == s), "{s} browsable but not decodable");
+        }
+        for (s, _) in SUFFIXES {
+            assert!(BROWSABLE_SUFFIXES.contains(s) || [".gz", ".xz", ".zst", ".bz2"].contains(s), "{s} decodable but not browsable");
+        }
     }
 }

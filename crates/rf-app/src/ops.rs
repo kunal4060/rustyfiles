@@ -156,7 +156,9 @@ fn in_use_rich(paths: &[PathBuf], holders: &[rf_win::lockers::Locker]) -> crate:
 pub(crate) fn archive_stem(p: &std::path::Path) -> String {
     let name = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let lower = name.to_lowercase();
-    for suf in [".tar.gz", ".tar.zst", ".tar.xz", ".tar.bz2", ".tgz", ".tzst", ".txz", ".tbz2", ".tbz", ".zip", ".7z", ".rar", ".iso", ".tar", ".gz", ".xz", ".zst", ".bz2"] {
+    // the engine's suffixes, browsable first so a compound one (.tar.gz) wins over its
+    // single-stream tail (.gz); a copied list here is how "app.jar" kept its suffix as a folder name
+    for suf in rf_archive::BROWSABLE_SUFFIXES.iter().copied().chain([".gz", ".xz", ".zst", ".bz2"]) {
         if lower.ends_with(suf) && name.len() > suf.len() && name.is_char_boundary(name.len() - suf.len()) {
             return name[..name.len() - suf.len()].to_string();
         }

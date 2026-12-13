@@ -16,7 +16,12 @@ const DOCUMENT: &[&str] = &["doc", "docx", "odt", "rtf", "pages", "key", "ppt", 
 const SHEET: &[&str] = &["xls", "xlsx", "xlsm", "ods", "numbers", "csv", "tsv"];
 const PDF: &[&str] = &["pdf"];
 const TEXT: &[&str] = &["txt", "md", "markdown", "log", "text", "nfo"];
-const ARCHIVE: &[&str] = &["zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "xz", "zst", "iso", "dmg", "cab", "lz", "lzma"];
+// the archive engine's formats (rf_archive::formats) plus .dmg, which macOS mounts;
+// .cab/.lz/.lzma were listed but nothing here can decode them
+const ARCHIVE: &[&str] = &[
+    "zip", "7z", "rar", "tar", "gz", "tgz", "bz2", "tbz2", "tbz", "xz", "txz", "zst", "tzst", "iso", "dmg", "cbz", "cbr",
+    "cb7", "cbt", "jar", "war", "ear", "apk", "nupkg", "vsix",
+];
 const APP: &[&str] = &["app", "pkg", "dmg", "exe", "msi", "command", "sh"];
 const CODE: &[&str] = &[
     "rs", "swift", "c", "h", "cpp", "hpp", "cc", "m", "mm", "js", "ts", "tsx", "jsx", "py", "rb", "go", "java", "kt", "cs", "php", "html",

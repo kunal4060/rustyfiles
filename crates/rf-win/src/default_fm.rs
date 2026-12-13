@@ -35,7 +35,12 @@ pub fn enable(exe: &str, classes_root: &str) -> anyhow::Result<()> {
 
 /// Archive types rustyfiles browses, offered in Windows' Default apps and "Open with". Which
 /// app opens them is the user's choice (Windows keeps it signed; no program may set it).
-pub const ARCHIVE_EXTS: [&str; 9] = [".zip", ".7z", ".rar", ".tar", ".tgz", ".txz", ".tzst", ".tbz2", ".tbz"];
+/// The single-extension half of `rf_archive::BROWSABLE_SUFFIXES` (rf-win does not depend on
+/// rf-archive, so the list is copied: keep the two in step).
+pub const ARCHIVE_EXTS: [&str; 20] = [
+    ".zip", ".7z", ".tar", ".tgz", ".txz", ".tzst", ".tbz2", ".tbz", ".jar", ".war", ".ear", ".apk", ".nupkg", ".vsix",
+    ".cbz", ".cbr", ".cb7", ".cbt", ".rar", ".iso",
+];
 const PROGID: &str = "rustyfiles.Archive";
 /// Name under RegisteredApplications (`ms-settings:defaultapps?registeredAppUser=rustyfiles`).
 pub const APP_NAME: &str = "rustyfiles";
