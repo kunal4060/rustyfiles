@@ -21,8 +21,8 @@ pub fn is_browsable(p: &Path) -> bool {
         || (n.ends_with(".001") && rf_archive::is_supported(p))
 }
 
-const ARCHIVE_SUFFIXES: [&str; 18] =
-    [".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.zst", ".tzst", ".tar.bz2", ".tbz2", ".tbz", ".jar", ".apk", ".nupkg", ".vsix", ".rar", ".iso"];
+const ARCHIVE_SUFFIXES: [&str; 20] =
+    [".zip", ".7z", ".tar", ".tar.gz", ".tgz", ".tar.xz", ".txz", ".tar.zst", ".tzst", ".tar.bz2", ".tbz2", ".tbz", ".jar", ".war", ".ear", ".apk", ".nupkg", ".vsix", ".rar", ".iso"];
 
 fn lower_name(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default()
