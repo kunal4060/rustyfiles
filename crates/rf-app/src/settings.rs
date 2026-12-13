@@ -905,6 +905,11 @@ pub struct Settings {
     /// The file's details under its preview (type, size, dates, location, the hash button). Asked for on the rustyfiles Discord: "Hope
     /// the Properties can have an option to hide".
     pub preview_details: bool,
+    /// The user's own Gemini API key for the AI features (the preview pane's AI summary).
+    /// Empty: the features ask for a key instead of running. Stored only in this file,
+    /// on this computer; written only once the user has typed one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub gemini_api_key: String,
     pub renderer: RendererPref,
     pub restore_session: bool,
     /// Last session's tab locations ("" = Home).
@@ -1936,6 +1941,7 @@ impl Default for Settings {
             theme_folder: String::new(),
             tab_terminal_button: true,
             preview_details: true,
+            gemini_api_key: String::new(),
             type_to_filter: false,
             filter_arrow_navigation: false,
             type_to_search: false,

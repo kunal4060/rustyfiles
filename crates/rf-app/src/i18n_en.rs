@@ -3165,4 +3165,13 @@ pub const EN: &[(&str, &str)] = &[
     ("Ayrıca Dock, Başlat ve masaüstü", "Plus the Dock, Start and desktop"),
     ("Explorer hiç başlamaz", "Explorer doesn't start"),
     ("Anahtarlar bir moda uymuyor", "The switches match no mode"),
+    ("Gemini API anahtarı", "Gemini API key"),
+    ("Önizlemede metin dosyalarını özetlemek için kendi Gemini API anahtarınız. Anahtar yalnızca bu bilgisayarda saklanır; bir dosyanın metni yalnızca AI özeti istediğinizde Google'a gönderilir.", "Your own Gemini API key, for summarizing text files in the preview. The key is stored only on this computer; a file's text is sent to Google only when you ask for an AI summary."),
+    ("API anahtarınızı yapıştırın", "Paste your API key"),
+    ("AI ile özetle", "Summarize with AI"),
+    ("AI özeti", "AI summary"),
+    ("Özet oluşturuluyor…", "Creating summary…"),
+    ("AI özeti için Ayarlar'da Gemini API anahtarınızı ekleyin", "Add your Gemini API key in Settings to use AI summary"),
+    ("Yalnızca dosyanın ilk bölümü özetlendi", "Only the first part of the file was summarized"),
+    ("AI özeti oluşturulamadı", "Could not create the AI summary"),
 ];

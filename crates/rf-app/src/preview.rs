@@ -99,6 +99,19 @@ pub struct Preview {
     wide: Option<(f32, f32)>,
     /// Time marks (a test copy with RUSTYFILES_PREVIEW_TRACE only).
     trace: crate::preview_trace::PaneTrace,
+    /// The AI summary of the current target: (file, state). Cleared when the target changes.
+    ai_summary: Option<(PathBuf, AiSummary)>,
+    _ai_task: Option<Task<()>>,
+}
+
+/// Where the pane's AI summary stands for one file.
+enum AiSummary {
+    /// Asked for; the answer is on its way.
+    Loading,
+    /// The summary, and whether only the first part of the file was sent.
+    Done(String, bool),
+    /// A plain reason it could not be made.
+    Failed(String),
 }
 
 /// How long the previous thumbnail may stand in for one that is still loading.
@@ -234,6 +247,8 @@ impl Preview {
             _hold_task: None,
             wide: None,
             trace: Default::default(),
+            ai_summary: None,
+            _ai_task: None,
         }
     }
 
@@ -854,6 +869,8 @@ impl Preview {
         }));
         self.stop_player();
         self._task = None;
+        self.ai_summary = None;
+        self._ai_task = None;
         self.media = None;
         self._media_task = None;
         self.extra = None;
@@ -973,6 +990,42 @@ impl Preview {
 }
 
 impl Preview {
+    /// Asks Gemini (with the user's own API key from Settings) for a short summary of
+    /// the text the pane already shows for `path`. The call runs on a background
+    /// thread; the answer lands in `ai_summary` if the pane still shows the file.
+    fn start_ai_summary(&mut self, path: PathBuf, cx: &mut Context<Self>) {
+        let Some((tp, text)) = &self.text else { return };
+        if *tp != path {
+            return;
+        }
+        let text = text.to_string();
+        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        let key = cx.global::<crate::settings::Settings>().gemini_api_key.clone();
+        if key.trim().is_empty() {
+            self.ai_summary = Some((path, AiSummary::Failed(t!("AI özeti için Ayarlar'da Gemini API anahtarınızı ekleyin").to_string())));
+            cx.notify();
+            return;
+        }
+        self.ai_summary = Some((path.clone(), AiSummary::Loading));
+        cx.notify();
+        let work = cx.background_spawn(async move { crate::ai::summarize(&key, &name, &text) });
+        self._ai_task = Some(cx.spawn(async move |this, cx| {
+            let r = work.await;
+            let _ = this.update(cx, |v, cx| {
+                if v.target.as_ref().is_some_and(|(tp, _)| *tp == path) {
+                    v.ai_summary = Some((
+                        path,
+                        match r {
+                            Ok((summary, truncated)) => AiSummary::Done(summary, truncated),
+                            Err(e) => AiSummary::Failed(format!("{}: {e}", t!("AI özeti oluşturulamadı"))),
+                        },
+                    ));
+                    cx.notify();
+                }
+            });
+        }));
+    }
+
     /// Walks `path` for the pane's folder size, on a background thread (the shared size cache); a newer target stops it.
     fn start_folder_size(&mut self, path: PathBuf, cx: &mut Context<Self>) {
         let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -1255,6 +1308,83 @@ impl Render for Preview {
                         .when(!md && !is_table(&e), |d| d.font_family("Cascadia Mono").text_color(p.text_secondary).child(crate::look::viewers::rtl_markdown::plain_text(text, window, cx)))
                         .when(md, |d| d.child(gpui_kit::component::text::TextView::markdown("pv-md", text.clone()).markdown_extensions(crate::look::viewers::rtl_markdown::extensions()))),
                 );
+            }
+        }
+        // the AI summary of a text file (the user's own Gemini key): the button under
+        // the text, the answer in a box under the button
+        if is_text_like(&e) && self.text.as_ref().is_some_and(|(tp, _)| *tp == path) {
+            let loading = matches!(&self.ai_summary, Some((ap, AiSummary::Loading)) if *ap == path);
+            let path2 = path.clone();
+            col = col.child(
+                div()
+                    .id("ai-summary-btn")
+                    .px_3()
+                    .py_1p5()
+                    .rounded(theme::RADIUS_SM)
+                    .bg(p.hover)
+                    .hover(|s| s.bg(p.pressed))
+                    .cursor_pointer()
+                    .text_sm()
+                    .child(
+                        h_flex()
+                            .gap_2()
+                            .items_center()
+                            .child(Icon::new(L::Sparkles).size(px(14.)).text_color(p.accent))
+                            .child(if loading { t!("Özet oluşturuluyor…") } else { t!("AI ile özetle") }),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !matches!(&this.ai_summary, Some((ap, AiSummary::Loading)) if *ap == path2) {
+                            this.start_ai_summary(path2.clone(), cx);
+                        }
+                    })),
+            );
+            if let Some((ap, state)) = &self.ai_summary {
+                if *ap == path {
+                    col = col.child(match state {
+                        AiSummary::Loading => div()
+                            .w_full()
+                            .p_2()
+                            .rounded(theme::RADIUS_SM)
+                            .bg(p.tile_bg)
+                            .border_1()
+                            .border_color(p.border)
+                            .text_sm()
+                            .text_color(p.text_secondary)
+                            .child(t!("Özet oluşturuluyor…"))
+                            .into_any_element(),
+                        AiSummary::Done(summary, truncated) => v_flex()
+                            .w_full()
+                            .p_2()
+                            .gap_1()
+                            .rounded(theme::RADIUS_SM)
+                            .bg(p.tile_bg)
+                            .border_1()
+                            .border_color(p.border)
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(p.text_secondary)
+                                    .child(t!("AI özeti")),
+                            )
+                            .child(div().text_sm().child(summary.clone()))
+                            .when(*truncated, |d| {
+                                d.child(div().text_xs().text_color(p.text_tertiary).child(t!("Yalnızca dosyanın ilk bölümü özetlendi")))
+                            })
+                            .into_any_element(),
+                        AiSummary::Failed(why) => div()
+                            .w_full()
+                            .p_2()
+                            .rounded(theme::RADIUS_SM)
+                            .bg(p.tile_bg)
+                            .border_1()
+                            .border_color(p.border)
+                            .text_sm()
+                            .text_color(p.text_secondary)
+                            .child(why.clone())
+                            .into_any_element(),
+                    });
+                }
             }
         }
         if let Some((xp, x)) = &self.extra {

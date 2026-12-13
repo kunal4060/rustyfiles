@@ -99,6 +99,7 @@ mod status_center;
 mod transfer_view;
 mod tags;
 mod undo;
+mod ai;
 mod preview;
 mod preview_trace;
 mod program_launch;

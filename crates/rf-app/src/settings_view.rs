@@ -93,6 +93,8 @@ struct Ui {
     open: HashSet<&'static str>,
     /// The search box above the pages (made at the first draw: it needs a window).
     search: Option<Entity<gpui_kit::component::input::InputState>>,
+    /// The Gemini API key field (made at the first draw: it needs a window).
+    ai_key: Option<Entity<gpui_kit::component::input::InputState>>,
     /// One focus handle per HyperGlass slider (made at the first draw, kept so the arrow keys have something to be focused on).
     hg_focus: Vec<FocusHandle>,
     /// How wide the Settings pane was at its last paint, logical px (0: not painted yet). The list of pages is drawn as a strip of
@@ -115,7 +117,7 @@ pub(crate) fn nav_is_strip(pane_w: f32) -> bool {
 
 fn ui(cx: &mut App) -> &mut Ui {
     if !cx.has_global::<Ui>() {
-        cx.set_global(Ui { at: Place::sub(Sub::GeneralLanguage), query_now: String::new(), result_for: None, open: HashSet::new(), search: None, hg_focus: Vec::new(), pane_w: 0.0 });
+        cx.set_global(Ui { at: Place::sub(Sub::GeneralLanguage), query_now: String::new(), result_for: None, open: HashSet::new(), search: None, ai_key: None, hg_focus: Vec::new(), pane_w: 0.0 });
     }
     cx.global_mut::<Ui>()
 }
@@ -1131,6 +1133,36 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
         }
     };
     let query = search.read(cx).value().trim().to_string();
+    // the Gemini API key field, made once like the search box; typing saves it (debounced)
+    if ui(cx).ai_key.is_none() {
+        let saved = s.gemini_api_key.clone();
+        let e = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder(t!("API anahtarınızı yapıştırın"))
+                .masked(true)
+                .default_value(saved)
+        });
+        let watched = e.clone();
+        cx.observe(&e, move |_, cx| {
+            static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+            let mine = SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            let watched = watched.clone();
+            cx.spawn(async move |cx| {
+                cx.background_executor().timer(std::time::Duration::from_millis(600)).await;
+                if SERIAL.load(std::sync::atomic::Ordering::Relaxed) == mine {
+                    cx.update(|cx| {
+                        let typed = watched.read(cx).value().trim().to_string();
+                        if typed != cx.global::<Settings>().gemini_api_key {
+                            settings::update(cx, move |s| s.gemini_api_key = typed);
+                        }
+                    });
+                }
+            })
+            .detach();
+        })
+        .detach();
+        ui(cx).ai_key = Some(e);
+    }
     // In a narrow pane the list of pages is a strip of icons (each with its name as a tip), so that the settings keep a readable
     // width; the title and the search box are the full list's.
     let strip = nav_is_strip(ui(cx).pane_w);
@@ -3376,6 +3408,23 @@ fn appearance(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         t!("Klasör boyutu yalnızca istenince"),
         Some(t!("Önizleme seçilen klasörün boyutunu kendiliğinden hesaplamaz; altındaki Boyutu hesapla düğmesine basılınca hesaplar")),
         sw("preview-folder-size", p, s.preview_folder_size_on_request, |s, v| s.preview_folder_size_on_request = v),
+    )));
+    // the user's own Gemini API key for the AI features (the preview pane's AI summary):
+    // the field is made in `render` (it needs a window); while it does not exist yet
+    // (the search-index build), the card shows an empty control
+    let ai_key_control: AnyElement = match cx.has_global::<Ui>().then(|| cx.global::<Ui>().ai_key.clone()).flatten() {
+        Some(e) => div()
+            .w(px(260.))
+            .child(crate::text_menu::input(&e).appearance(false).cleanable(true))
+            .into_any_element(),
+        None => div().w(px(260.)).into_any_element(),
+    };
+    v.push((ag(AppearanceGroup::Preview), card(
+        p,
+        L::Sparkles,
+        t!("Gemini API anahtarı"),
+        Some(t!("Önizlemede metin dosyalarını özetlemek için kendi Gemini API anahtarınız. Anahtar yalnızca bu bilgisayarda saklanır; bir dosyanın metni yalnızca AI özeti istediğinizde Google'a gönderilir.")),
+        ai_key_control,
     )));
     // the sidebar's rows with Windows' own pictures, as the Explorer look has them (issue 1211); that look has them anyway
     if !s.windows_file_explorer_theme {
