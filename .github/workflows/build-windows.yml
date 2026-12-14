@@ -37,6 +37,6 @@ jobs:
           Get-ChildItem publish | Format-Table Name, Length
       - uses: actions/upload-artifact@v4
         with:
-          name: rustyfiles-windows-${{ inputs.ref || 'main' }}
+          name: rustyfiles-windows-${{ github.run_id }}
           path: publish
           if-no-files-found: error
