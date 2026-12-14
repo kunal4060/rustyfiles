@@ -1,0 +1,42 @@
+name: Build Windows (fork)
+
+# Fork-only helper: builds a downloadable Windows zip of this fork and runs the
+# rf-archive + rf-app tests. Not part of upstream; drop from any PR.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch or ref to build"
+        required: false
+        default: "main"
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: fork-build
+      - name: Test rf-archive and rf-app
+        run: cargo test -p rf-archive -p rf-app
+      - name: Release build
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory publish | Out-Null
+          $a = 'target/release'
+          Copy-Item "$a/rustyfiles.exe", "$a/directlook.exe", "$a/rustyfiles-shellguard.exe", "$a/rustyfiles-elevated.exe", "$a/rustyfiles-launcher.exe", "$a/rustyfiles_dialog.dll", LICENSE publish
+          Get-ChildItem publish | Format-Table Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rustyfiles-windows-${{ inputs.ref || 'main' }}
+          path: publish
+          if-no-files-found: error
